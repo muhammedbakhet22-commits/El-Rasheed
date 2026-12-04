@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>المكتبة العلمية الذكية</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f7f5;--card:#fff;--ink:#18332b;--muted:#6b7d76;--green:#176b50;--line:#dce7e1;--soft:#eaf4ef}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Cairo,system-ui,sans-serif}
+header{background:#123d30;color:white;padding:22px 18px}header .wrap,main{max-width:980px;margin:auto}
+h1{font-size:22px;margin:0 0 4px}header p{margin:0;color:#d3e5dc;font-size:13px}
+main{padding:20px 14px 60px}.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:15px;box-shadow:0 5px 18px #18332b08}
+h2{font-size:17px;margin:0 0 12px}.muted{color:var(--muted);font-size:13px}
+input,button{font:inherit}input[type=email],input[type=text],input[type=password]{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;background:white}
+button{border:0;border-radius:12px;padding:11px 16px;background:var(--green);color:white;font-weight:700;cursor:pointer}
+button.secondary{background:var(--soft);color:var(--green)}button:disabled{opacity:.5;cursor:wait}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.row>*{flex:1}
+.search{display:flex;gap:8px}.search input{flex:1;min-width:0}
+.filebox{border:2px dashed #b7d2c5;border-radius:14px;padding:18px;text-align:center;background:#f9fcfa}
+#status{font-size:13px;color:var(--muted);margin-top:10px;white-space:pre-wrap}
+.doc,.result{border-top:1px solid var(--line);padding:12px 0}.doc:first-child,.result:first-child{border-top:0}
+.docname{font-weight:700}.result h3{font-size:15px;margin:0 0 5px}.result p{font-size:14px;line-height:1.9;margin:5px 0}.tag{display:inline-block;background:var(--soft);color:var(--green);padding:3px 9px;border-radius:20px;font-size:11px}
+.hidden{display:none!important}.danger{background:#fff0ef;color:#a12b22}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
+@media(max-width:520px){.search{flex-direction:column}.row{flex-direction:column;align-items:stretch}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>📚 المكتبة العلمية الذكية</h1><p>ارفع ملفات PDF وابحث في محتواها مع إظهار المصدر ورقم الصفحة</p></div></header>
+<main>
+<section class="card" id="setup">
+<h2>إعداد الاتصال بالمكتبة</h2>
+<p class="muted">أدخل رابط مشروع Supabase ومفتاح Publishable / anon العام. لا تضع Service Role Key هنا.</p>
+<div class="row"><input id="supUrl" type="text" placeholder="رابط المشروع: https://xxxx.supabase.co"><input id="supKey" type="password" placeholder="مفتاح Publishable أو anon"></div>
+<div class="row" style="margin-top:10px"><button id="saveConfig">حفظ الإعدادات على هذا الجهاز</button><button class="secondary" id="clearConfig">مسح الإعدادات</button></div>
+</section>
+<section class="card hidden" id="auth">
+<h2>الدخول إلى مكتبتك</h2>
+<p class="muted">اكتب بريدك الإلكتروني وسنرسل لك رابط دخول آمن.</p>
+<div class="row"><input id="email" type="email" placeholder="البريد الإلكتروني"><button id="sendLink">إرسال رابط الدخول</button></div>
+<div id="authStatus" class="muted"></div>
+</section>
+<section class="card hidden" id="app">
+<div class="row"><div><h2>مكتبتك العلمية</h2><div class="muted" id="who"></div></div><button class="secondary" id="logout">تسجيل الخروج</button></div>
+<div class="filebox"><h2>إضافة ملفات PDF</h2><p class="muted">يمكنك اختيار ملف أو عدة ملفات. سيُحفظ الملف ويُفهرس نص كل صفحة للبحث.</p>
+<input id="pdfFiles" type="file" accept="application/pdf,.pdf" multiple><div style="margin-top:12px"><button id="upload">رفع وفهرسة الملفات</button></div></div>
+<div id="status"></div>
+</section>
+<section class="card hidden" id="searchCard">
+<h2>ابحث في جميع ملفات المكتبة</h2>
+<div class="search"><input id="question" type="text" placeholder="اكتب سؤالك أو الكلمات التي تبحث عنها..."><button id="searchBtn">بحث</button></div>
+<p class="muted">تظهر المقاطع المطابقة من ملفاتك فقط، مع اسم الملف ورقم الصفحة. هذه النسخة لا تخترع إجابات ولا تستخدم خدمة ذكاء اصطناعي مدفوعة.</p>
+<div id="results"></div>
+</section>
+<section class="card hidden" id="docsCard"><h2>الملفات المضافة</h2><div id="docs"></div></section>
+<footer>نسخة أولية — ملفاتك خاصة بحسابك عند تطبيق سياسات قاعدة البيانات المرفقة.</footer>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module">
+import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs';
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs';
+const $=id=>document.getElementById(id); let sb=null,user=null;
+const show=(id,on=true)=>$(id).classList.toggle('hidden',!on);
+function cfg(){return {url:localStorage.getItem('sb_url'),key:localStorage.getItem('sb_key')}}
+function status(t){$('status').textContent=t}
+async function connect(){
+ const c=cfg(); if(!c.url||!c.key){show('setup');return}
+ $('supUrl').value=c.url;$('supKey').value=c.key;
+ sb=window.supabase.createClient(c.url,c.key);
+ show('setup',false);show('auth');
+ const {data:{session}}=await sb.auth.getSession();
+ if(session){user=session.user;await enter()} 
+ sb.auth.onAuthStateChange(async(_e,s)=>{user=s?.user||null;if(user)await enter();else{show('app',false);show('searchCard',false);show('docsCard',false);show('auth')}});
+}
+async function enter(){show('auth',false);show('app');show('searchCard');show('docsCard');$('who').textContent=user.email;await loadDocs()}
+$('saveConfig').onclick=()=>{let u=$('supUrl').value.trim().replace(/\/$/,''),k=$('supKey').value.trim();if(!u||!k)return alert('أدخل الرابط والمفتاح');localStorage.setItem('sb_url',u);localStorage.setItem('sb_key',k);location.reload()};
+$('clearConfig').onclick=()=>{localStorage.removeItem('sb_url');localStorage.removeItem('sb_key');location.reload()};
+$('sendLink').onclick=async()=>{if(!sb)return;const email=$('email').value.trim();if(!email)return;const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.href}});$('authStatus').textContent=error?error.message:'تم إرسال رابط الدخول إلى بريدك. افتحه من نفس الجهاز.'};
+$('logout').onclick=()=>sb.auth.signOut();
+async function extract(file){const buf=await file.arrayBuffer();const pdf=await pdfjsLib.getDocument({data:buf}).promise;let pages=[];for(let n=1;n<=pdf.numPages;n++){const p=await pdf.getPage(n);const c=await p.getTextContent();pages.push({page_no:n,text:c.items.map(x=>x.str).join(' ').replace(/\s+/g,' ').trim()})}return pages}
+$('upload').onclick=async()=>{const files=[...$('pdfFiles').files];if(!files.length)return alert('اختر ملف PDF أولاً');$('upload').disabled=true;try{for(let i=0;i<files.length;i++){const f=files[i];status(`جاري معالجة ${f.name} (${i+1}/${files.length})...`);const pages=await extract(f);const id=crypto.randomUUID();const path=`${user.id}/${id}.pdf`;let {error}=await sb.storage.from('library-pdfs').upload(path,f,{contentType:'application/pdf',upsert:false});if(error)throw error;let ins=await sb.from('documents').insert({id,user_id:user.id,name:f.name,storage_path:path,page_count:pages.length});if(ins.error)throw ins.error;const rows=pages.filter(p=>p.text).map(p=>({document_id:id,user_id:user.id,page_no:p.page_no,content:p.text}));for(let j=0;j<rows.length;j+=1000){let r=await sb.from('document_pages').insert(rows.slice(j,j+1000));if(r.error)throw r.error}}
+status('اكتمل رفع الملفات وفهرستها بنجاح.');$('pdfFiles').value='';await loadDocs()}catch(e){status('حدث خطأ: '+(e.message||e))}finally{$('upload').disabled=false}};
+async function loadDocs(){const {data,error}=await sb.from('documents').select('id,name,page_count,created_at').order('created_at',{ascending:false});if(error){$('docs').textContent=error.message;return}$('docs').innerHTML='';(data||[]).forEach(d=>{const div=document.createElement('div');div.className='doc';div.innerHTML=`<span class="docname"></span> <span class="tag"></span> <button class="danger" style="float:left;padding:6px 10px">حذف</button>`;div.querySelector('.docname').textContent=d.name;div.querySelector('.tag').textContent=`${d.page_count} صفحة`;div.querySelector('button').onclick=()=>delDoc(d.id,d.name);$('docs').append(div)});if(!data?.length)$('docs').textContent='لم تضف ملفات بعد.'}
+async function delDoc(id,name){if(!confirm(`حذف الملف "${name}"؟`))return;const {data}=await sb.from('documents').select('storage_path').eq('id',id).single();if(data?.storage_path)await sb.storage.from('library-pdfs').remove([data.storage_path]);await sb.from('documents').delete().eq('id',id);await loadDocs()}
+$('searchBtn').onclick=async()=>{const q=$('question').value.trim();if(!q)return;const terms=q.toLowerCase().split(/\s+/).filter(x=>x.length>1);$('results').textContent='جاري البحث في جميع الصفحات...';const {data,error}=await sb.from('document_pages').select('document_id,page_no,content,documents(name)').limit(5000);if(error){$('results').textContent=error.message;return}const ranked=(data||[]).map(r=>{const t=r.content.toLowerCase();const score=terms.reduce((s,w)=>s+(t.split(w).length-1),0);return {...r,score}}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,15);$('results').innerHTML='';if(!ranked.length){$('results').textContent='لم أجد تطابقًا واضحًا في الملفات المضافة. جرّب كلمات أخرى.';return}ranked.forEach(r=>{const d=document.createElement('div');d.className='result';const h=document.createElement('h3');h.textContent=r.documents?.name||'ملف PDF';const tag=document.createElement('span');tag.className='tag';tag.textContent=`الصفحة ${r.page_no}`;const p=document.createElement('p');p.textContent=r.content.slice(0,1000)+(r.content.length>1000?'…':'');d.append(h,tag,p);$('results').append(d)})};
+connect();
+</script>
+</body></html>
